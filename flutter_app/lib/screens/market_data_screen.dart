@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+
 import '../providers/market_data_provider.dart';
 
 class MarketDataScreen extends StatefulWidget {
@@ -10,49 +12,121 @@ class MarketDataScreen extends StatefulWidget {
 }
 
 class _MarketDataScreenState extends State<MarketDataScreen> {
+  final NumberFormat _priceFormatter =
+      NumberFormat.currency(symbol: '\$');
+  final NumberFormat _percentFormatter =
+      NumberFormat('+#0.##%;-#0.##%');
+
   @override
   void initState() {
     super.initState();
-    // TODO: Load market data when screen initializes
-    // Provider.of<MarketDataProvider>(context, listen: false).loadMarketData();
+    Provider.of<MarketDataProvider>(context, listen: false)
+        .loadMarketData();
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<MarketDataProvider>(
-      builder: (context, provider, child) {
-        // TODO: Implement the UI
-        // Show loading indicator when provider.isLoading is true
-        // Show error message when provider.error is not null
-        // Show list of market data when provider.marketData is available
-        // Each list item should show:
-        //   - Symbol (e.g., "BTC/USD")
-        //   - Price (formatted as currency)
-        //   - 24h change (with color: green for positive, red for negative)
-        // Implement pull-to-refresh using RefreshIndicator
-        
+      builder: (context, provider, _) {
+        Widget content;
+
         if (provider.isLoading) {
-          return const Center(child: CircularProgressIndicator());
+          content = const Center(
+            child: CircularProgressIndicator(),
+          );
         }
-        
-        if (provider.error != null) {
-          return Center(
+
+        else if (provider.error != null && provider.error!.isNotEmpty) {
+          content = Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('Error: ${provider.error}'),
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: Colors.red,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  provider.error!,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
                 ElevatedButton(
-                  onPressed: () => provider.loadMarketData(),
+                  onPressed: provider.loadMarketData,
                   child: const Text('Retry'),
                 ),
               ],
             ),
           );
         }
-        
-        // TODO: Replace this placeholder with actual list implementation
-        return const Center(
-          child: Text('Market Data Screen - To be implemented'),
+
+        else if (provider.marketData.isEmpty) {
+          content = const Center(
+            child: Text('No market data available'),
+          );
+        }
+
+        else {
+          content = RefreshIndicator(
+            onRefresh: provider.loadMarketData,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: provider.marketData.length,
+              itemBuilder: (context, index) {
+                final item = provider.marketData[index];
+                final bool isPositive = item.change24h >= 0;
+
+                return Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: ListTile(
+                    onTap: () {
+                      // TODO: Navigate to detail screen
+                    },
+                    title: Text(
+                      item.symbol,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _priceFormatter.format(item.price),
+                    ),
+                    trailing: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _percentFormatter
+                              .format(item.change24h / 100),
+                          style: TextStyle(
+                            color:
+                                isPositive ? Colors.green : Colors.red,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Vol: ${_priceFormatter.format(item.volume)}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        }
+
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: content,
         );
       },
     );

@@ -1,25 +1,41 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:async';
 import 'package:http/http.dart' as http;
+import '../utils/api_exception.dart';
 import '../utils/constants.dart';
 
 class ApiService {
   static const String baseUrl = AppConstants.baseUrl;
-  
-  // TODO: Implement getMarketData() method
-  // This should call GET /api/market-data and return the response
-  // Example:
-  // Future<List<Map<String, dynamic>>> getMarketData() async {
-  //   final response = await http.get(Uri.parse('$baseUrl/market-data'));
-  //   if (response.statusCode == 200) {
-  //     final jsonData = json.decode(response.body);
-  //     return List<Map<String, dynamic>>.from(jsonData['data']);
-  //   } else {
-  //     throw Exception('Failed to load market data: ${response.statusCode}');
-  //   }
-  // }
+
   
   Future<List<Map<String, dynamic>>> getMarketData() async {
-    // TODO: Implement this method
-    throw UnimplementedError('getMarketData() not implemented');
+    try {
+      final response = await http
+          .get(Uri.parse('$baseUrl/market-data'))
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode != 200) {
+        throw ApiException(
+          'Server error',
+          statusCode: response.statusCode,
+        );
+      }
+
+      final decoded = json.decode(response.body);
+
+      if (decoded is! Map<String, dynamic> || decoded['data'] is! List) {
+        throw const ApiException('Invalid API response format');
+      }
+
+      return List<Map<String, dynamic>>.from(decoded['data']);
+    } on SocketException {
+      throw const ApiException('No internet connection');
+    } on TimeoutException {
+      throw const ApiException('Request timed out');
+    } on FormatException {
+      throw const ApiException('Failed to parse server response');
+    }
   }
+
 }
